@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, ConfigDict, StrictBool, StringConstraints
+from typing_extensions import TypedDict
 
 app = FastAPI(title="Task API", version="1.0")
 
@@ -21,6 +22,13 @@ Title = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min
 
 class TaskCreate(BaseModel):
     title: Title
+
+
+class TaskUpdate(TypedDict, total=False):
+    __pydantic_config__ = ConfigDict(extra="forbid")
+
+    title: Title
+    done: StrictBool
 
 
 @app.exception_handler(RequestValidationError)
@@ -69,3 +77,16 @@ async def create_task(body: TaskCreate):
     next_task_id += 1
     tasks.append(task)
     return task
+
+
+@app.put("/tasks/{id}")
+async def update_task(id: int, body: Annotated[TaskUpdate, Body(min_length=1)]):
+    task = find_task(id)
+    task.update(body)
+    return task
+
+
+@app.delete("/tasks/{id}", status_code=204)
+async def delete_task(id: int):
+    tasks.remove(find_task(id))
+    return Response(status_code=204)
