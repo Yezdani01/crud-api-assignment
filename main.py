@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Body, FastAPI, HTTPException, Request, Response
@@ -6,7 +7,17 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, StringConstraints
 from typing_extensions import TypedDict
 
+from database import initialize
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    initialize()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Task API",
     version="1.0",
     description="Create, read, update, and delete tasks stored in memory.",
