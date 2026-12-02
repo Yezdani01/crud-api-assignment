@@ -1,12 +1,14 @@
-# Task API
+# Task API with SQLite
 
-A small FastAPI service for managing a to-do list. The server starts with three example tasks. Changes are stored in memory and reset when the server restarts.
+Week 3 of the Backend AI Engineering track adds persistence to the Week 2 FastAPI task API. It uses Python's built-in `sqlite3` module because SQLite keeps the data in one file and needs no separate database server.
 
 ## Run locally
 
-From the repository folder, create a virtual environment with Python 3.10 or newer and install the dependencies:
+Clone the Week 3 branch and install the Python dependencies:
 
 ```sh
+git clone --branch week-3-sqlite https://github.com/Yezdani01/crud-api-assignment.git
+cd crud-api-assignment
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -15,45 +17,46 @@ python -m pip install -r requirements.txt
 Start the server:
 
 ```sh
-python -m uvicorn main:app --host 127.0.0.1 --port 8000
+python -m uvicorn main:app
 ```
 
-The API runs at [localhost:8000](http://localhost:8000/). Open [Swagger UI](http://localhost:8000/docs), expand an endpoint, and click **Try it out** to send a request.
+The API is available at [localhost:8000](http://localhost:8000/), with [Swagger UI](http://localhost:8000/docs).
+
+On first startup the app creates `tasks.db` beside `main.py`, creates the `tasks` table, and inserts three sample tasks. The schema version and seeds are saved in one transaction, so subsequent restarts preserve changes, including an intentionally empty task list. The database file is Git-ignored. Set `TASKS_DB_PATH` to use a different file.
 
 ## Endpoints
 
 | Method | Path | Action | Success |
 | --- | --- | --- | --- |
-| GET | `/` | Show the API name, version, and task collection | 200 |
-| GET | `/health` | Check that the server is running | 200 |
+| GET | `/` | Show API information | 200 |
+| GET | `/health` | Check server health | 200 |
 | GET | `/tasks` | List tasks | 200 |
-| GET | `/tasks/{id}` | Read one task | 200 |
-| POST | `/tasks` | Create a task from `{"title":"Buy milk"}` | 201 |
-| PUT | `/tasks/{id}` | Update the title, the `done` flag, or both | 200 |
-| DELETE | `/tasks/{id}` | Delete a task and return an empty body | 204 |
-| GET | `/docs` | Open Swagger UI | 200 |
-| GET | `/openapi.json` | Read the OpenAPI schema | 200 |
-| GET | `/redoc` | Open the ReDoc API reference | 200 |
+| GET | `/tasks/{id}` | Get one task | 200 |
+| POST | `/tasks` | Create a task with a non-empty title | 201 |
+| PUT | `/tasks/{id}` | Update the title, the completion flag, or both | 200 |
+| DELETE | `/tasks/{id}` | Delete one task | 204 |
 
-A new task starts with `done: false`. Titles must contain text, and `done` must be a JSON boolean. Invalid requests return `400` with an `error` message. A numeric task ID that does not exist returns `404`.
+Invalid input returns HTTP 400 with an error message. An unknown task ID returns HTTP 404 with `{"error":"Task not found"}`. The completion flag is returned as a JSON boolean.
 
-## Example response
+## Verify persistence
 
-```text
-$ curl -i http://127.0.0.1:8000/tasks/1
-HTTP/1.1 200 OK
-date: Wed, 02 Dec 2026 14:58:48 GMT
-server: uvicorn
-content-length: 54
-content-type: application/json
+Create a task, stop and restart the server, and list the tasks again:
 
-{"id":1,"title":"Read the API assignment","done":true}
+```sh
+curl -i http://localhost:8000/tasks -H 'Content-Type: application/json' -d '{"title":"Review SQLite"}'
+curl -i http://localhost:8000/tasks
 ```
 
-## Swagger UI
+The restart check created two tasks and confirmed both were still present afterward. A separate CRUD check verified that a completed task stayed completed across another restart and that deleting it returned an empty HTTP 204 response. Three clean startups produced exactly three seed rows.
 
-![Swagger UI showing the Task API endpoints](swagger-ui.png)
+## Inspect the database
 
-## Authorship
+Open `tasks.db` in [DB Browser for SQLite](https://sqlitebrowser.org/dl/) and select the `tasks` table. The following query returned the one completed seed task before the manual update:
 
-Codex generated the implementation and verified the stage checkpoints. The Git history records those implementation stages.
+```sql
+SELECT * FROM tasks WHERE done = 1;
+```
+
+The [SQLite exercise](docs/sqlite-exercises.md) records the queries and the changes visible through the API.
+
+![Five saved task rows in DB Browser for SQLite](docs/sqlite-tasks.png)
