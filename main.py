@@ -25,13 +25,6 @@ app = FastAPI(
 )
 
 
-tasks = [
-    {"id": 1, "title": "Read the API assignment", "done": True},
-    {"id": 2, "title": "Practice curl commands", "done": False},
-    {"id": 3, "title": "Try Swagger UI", "done": False},
-]
-
-
 Title = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)]
 
 
@@ -70,13 +63,6 @@ def task_not_found():
     return HTTPException(status_code=404, detail="Task not found")
 
 
-def find_task(task_id: int):
-    for task in tasks:
-        if task["id"] == task_id:
-            return task
-    raise task_not_found()
-
-
 @app.get("/", description="Show the API name, version, and task collection.")
 async def root():
     return {"name": "Task API", "version": "1.0", "endpoints": ["/tasks"]}
@@ -112,13 +98,22 @@ def create_task(body: TaskCreate):
 
 
 @app.put("/tasks/{id}", description="Change the title, completion status, or both.")
-async def update_task(id: int, body: Annotated[TaskUpdate, Body(min_length=1)]):
-    task = find_task(id)
-    task.update(body)
-    return task
+def update_task(id: int, body: Annotated[TaskUpdate, Body(min_length=1)]):
+    with connect() as db:
+        updated = db.execute(
+            "UPDATE tasks SET title = COALESCE(?, title), done = COALESCE(?, done) WHERE id = ?",
+            (body.get("title"), body.get("done"), sqlite_id(id)),
+        )
+        if updated.rowcount == 0:
+            raise task_not_found()
+        row = db.execute("SELECT id, title, done FROM tasks WHERE id = ?", (sqlite_id(id),)).fetchone()
+    return task_response(row)
 
 
 @app.delete("/tasks/{id}", status_code=204, description="Delete a task by its numeric ID.")
-async def delete_task(id: int):
-    tasks.remove(find_task(id))
+def delete_task(id: int):
+    with connect() as db:
+        deleted = db.execute("DELETE FROM tasks WHERE id = ?", (sqlite_id(id),))
+        if deleted.rowcount == 0:
+            raise task_not_found()
     return Response(status_code=204)
