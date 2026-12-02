@@ -32,7 +32,6 @@ tasks = [
 ]
 
 
-next_task_id = len(tasks) + 1
 Title = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)]
 
 
@@ -105,12 +104,11 @@ def get_task(id: int):
 
 
 @app.post("/tasks", status_code=201, description="Create a task with a title and mark it as open.")
-async def create_task(body: TaskCreate):
-    global next_task_id
-    task = {"id": next_task_id, "title": body.title, "done": False}
-    next_task_id += 1
-    tasks.append(task)
-    return task
+def create_task(body: TaskCreate):
+    with connect() as db:
+        created = db.execute("INSERT INTO tasks (title, done) VALUES (?, ?)", (body.title, 0))
+        row = db.execute("SELECT id, title, done FROM tasks WHERE id = ?", (created.lastrowid,)).fetchone()
+    return task_response(row)
 
 
 @app.put("/tasks/{id}", description="Change the title, completion status, or both.")
