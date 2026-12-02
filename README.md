@@ -52,7 +52,7 @@ content-type: application/json
 
 ## Swagger UI
 
-![Swagger UI showing the Task API endpoints](swagger-ui.jpg)
+![Swagger UI showing the Task API endpoints](swagger-ui.png)
 
 ## Authorship
 
