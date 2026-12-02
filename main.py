@@ -1,5 +1,9 @@
+from typing import Annotated
+
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, StringConstraints
 
 app = FastAPI(title="Task API", version="1.0")
 
@@ -9,6 +13,21 @@ tasks = [
     {"id": 2, "title": "Practice curl commands", "done": False},
     {"id": 3, "title": "Try Swagger UI", "done": False},
 ]
+
+
+next_task_id = len(tasks) + 1
+Title = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)]
+
+
+class TaskCreate(BaseModel):
+    title: Title
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    error = exc.errors()[0]
+    location = ".".join(str(part) for part in error["loc"])
+    return JSONResponse(status_code=400, content={"error": f"{location}: {error['msg']}"})
 
 
 @app.exception_handler(HTTPException)
@@ -41,3 +60,12 @@ async def list_tasks():
 @app.get("/tasks/{id}")
 async def get_task(id: int):
     return find_task(id)
+
+
+@app.post("/tasks", status_code=201)
+async def create_task(body: TaskCreate):
+    global next_task_id
+    task = {"id": next_task_id, "title": body.title, "done": False}
+    next_task_id += 1
+    tasks.append(task)
+    return task
